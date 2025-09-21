@@ -1,0 +1,1 @@
+in TradeModal: TypeError: Cannot read properties of null (reading 'current_price')
