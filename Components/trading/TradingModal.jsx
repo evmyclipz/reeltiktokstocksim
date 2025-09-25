@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,10 +7,23 @@ import { Slider } from "@/components/ui/slider";
 import { TrendingUp, TrendingDown, Wallet } from "lucide-react";
 
 export default function TradeModal({ reel, tradeType, isOpen, onClose, onConfirmTrade, userTokens }) {
-  const [positionSize, setPositionSize] = useState(1000);
+  const [positionSize, setPositionSize] = useState(0);
   const [sliderValue, setSliderValue] = useState([10]);
 
-  const maxAffordable = Math.floor(userTokens / reel.current_price);
+  useEffect(() => {
+    if (reel) {
+      // Reset state when reel changes
+      const initialPercentage = 10;
+      setSliderValue([initialPercentage]);
+      const maxTokens = userTokens * (initialPercentage / 100);
+      const shares = reel.current_price > 0 ? Math.floor(maxTokens / reel.current_price) : 0;
+      setPositionSize(shares);
+    }
+  }, [reel, userTokens]);
+
+  if (!reel || !isOpen) return null;
+
+  const maxAffordable = reel.current_price > 0 ? Math.floor(userTokens / reel.current_price) : 0;
   const actualPositionSize = Math.min(positionSize, maxAffordable);
   const totalCost = actualPositionSize * reel.current_price;
 
@@ -18,7 +31,7 @@ export default function TradeModal({ reel, tradeType, isOpen, onClose, onConfirm
     setSliderValue(value);
     const percentage = value[0];
     const maxTokens = userTokens * (percentage / 100);
-    const shares = Math.floor(maxTokens / reel.current_price);
+    const shares = reel.current_price > 0 ? Math.floor(maxTokens / reel.current_price) : 0;
     setPositionSize(shares);
   };
 
@@ -26,12 +39,8 @@ export default function TradeModal({ reel, tradeType, isOpen, onClose, onConfirm
     if (actualPositionSize > 0) {
       onConfirmTrade(reel, tradeType, actualPositionSize);
       onClose();
-      setPositionSize(1000);
-      setSliderValue([10]);
     }
   };
-
-  if (!reel) return null;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -87,9 +96,9 @@ export default function TradeModal({ reel, tradeType, isOpen, onClose, onConfirm
               id="positionSize"
               type="number"
               value={positionSize}
-              onChange={(e) => setPositionSize(Math.max(1, parseInt(e.target.value) || 1))}
+              onChange={(e) => setPositionSize(Math.max(0, parseInt(e.target.value) || 0))}
               className="bg-gray-800 border-gray-600 text-white"
-              min="1"
+              min="0"
               max={maxAffordable}
             />
             <p className="text-xs text-gray-400">
@@ -132,3 +141,24 @@ export default function TradeModal({ reel, tradeType, isOpen, onClose, onConfirm
               onClick={handleTrade}
               disabled={actualPositionSize === 0 || totalCost > userTokens}
               className={`flex-1 font-semibold ${
+                tradeType === 'buy'
+                  ? 'bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-white'
+                  : 'bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white'
+              }`}
+            >
+              Confirm {tradeType.toUpperCase()}
+            </Button>
+          </div>
+
+          {/* Strategy Hint */}
+          <div className="text-xs text-gray-500 text-center border-t border-gray-700 pt-3">
+            {tradeType === 'buy' 
+              ? "💡 You're betting this content will gain more likes and increase in value"
+              : "💡 You're betting this content will lose popularity and decrease in value"
+            }
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
